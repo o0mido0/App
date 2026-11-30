@@ -82,11 +82,11 @@ function shell(title,sub,body){const nav=mode==='owner'?[['owner','📋','الإ
  const dl=(mode==='sub'&&S)?left(S):99,rem=dl<=3?`<div class="ann" style="background:#fee2e2;color:#7f1d1d">⏰ ${dl<0?'اشتراكك منتهي من '+(-dl)+' يوم':dl===0?'اشتراكك بينتهي النهاردة':'اشتراكك هينتهي بعد '+dl+' يوم'}. جدّد دلوقتي من تبويب تجديد.</div>`:'';
  const an=rem+((mode==='sub'&&S&&S.pay&&S.pay.announcement)?`<div class="ann">📢 ${esc(S.pay.announcement)}</div>`:'');
  return `<header><h1>${title}</h1><p>${sub||''}</p></header><main>${an}${body}</main><nav>${nav.map(n=>`<a class="${tab===n[0]?'on':''}" onclick="go('${n[0]}')"><b>${n[1]}</b>${n[2]}${n[0]==='chat'?`<i class="nbc" id="nbc" ${unreadN()?'':'style="display:none"'}>${unreadN()}</i>`:''}</a>`).join('')}</nav>`}
-async function go(t){if(t==='out'){localStorage.removeItem('cred');mode=null;S=null;msg='';return render()}if(t==='chat'&&mode==='owner')chatWith=null;tab=t;msg='';if(t==='sub'&&mode==='sub')await loadSub();render();scrollTo(0,0);if(t==='chat'&&mode==='sub')fetchSubMsgs()}
+async function go(t){if(t==='out'){await killPush();localStorage.removeItem('cred');mode=null;S=null;msg='';return render()}if(t==='chat'&&mode==='owner')chatWith=null;tab=t;msg='';if(t==='sub'&&mode==='sub')await loadSub();render();scrollTo(0,0);if(t==='chat'&&mode==='sub')fetchSubMsgs()}
 function loginScreen(){return `<header style="padding-top:50px;padding-bottom:36px"><h1 style="font-size:26px">${APP_NAME}</h1><p>تابع اشتراكك وجدده بسهولة</p></header><main>
 <div class="card"><label>رقم الموبايل</label><input id="ph" type="tel" inputmode="numeric" dir="ltr" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><button onclick="subLogin()">دخول</button>
 <p style="color:var(--r);font-size:13px;margin-top:8px">${msg}</p></div></main>`}
-async function subLogin(){const p=normPhone($('#ph').value),k=$('#pin').value.trim();localStorage.setItem('cred',JSON.stringify({p,k}));if(!await loadSub()){localStorage.removeItem('cred');msg='الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}mode='sub';tab='sub';render()}
+async function subLogin(){const p=normPhone($('#ph').value),k=$('#pin').value.trim();localStorage.setItem('cred',JSON.stringify({p,k}));if(!await loadSub()){localStorage.removeItem('cred');msg='الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}mode='sub';tab='sub';render();initPush()}
 async function loadSub(){const c=JSON.parse(localStorage.getItem('cred')||'null');if(!c)return false;const{data,error}=await sb.rpc('sub_me',{p_phone:c.p,p_pin:c.k});if(error||!data)return false;S=data;sel=sel||(data.plans[0]||{}).id;return true}
 function subScreen(){const[st,c]=status(S),d=left(S),tot=Math.max(1,(ts(S.exp)-ts(S.start))/DAY),pct=Math.max(0,Math.min(100,d/tot*100));
  return shell('أهلاً '+S.name,'',`<div class="card"><div class="row"><h3>حالة الاشتراك</h3><span class="badge ${c}">${st}</span></div><div class="big">${d<0?'انتهى من '+(-d):d} <span style="font-size:18px;font-weight:400">${d<0?'يوم':'يوم متبقي'}</span></div><div class="bar"><i style="width:${pct}%"></i></div><p class="sub" style="margin-top:10px">تاريخ الانتهاء: <b>${S.exp}</b></p></div>
@@ -143,6 +143,21 @@ const finalPrice=pl=>promo?Math.round(pl.price*(100-promo.percent)/100):pl.price
 async function applyCode(){const c=cred(),code=$('#pc').value.trim();if(!code){promo=null;pmsg='';return render()}const{data}=await sb.rpc('sub_code',{p_phone:c.p,p_pin:c.k,p_code:code});if(data&&data.ok){promo={code:code.toUpperCase(),percent:data.percent};pmsg=''}else{promo=null;pmsg='الكود غلط أو منتهي أو مش مناسب لاشتراكك.'}render()}
 // ===== المالك / الموزع =====
 const cred=()=>JSON.parse(localStorage.getItem('cred')||'null');
+// ===== إشعارات: تسجيل الجهاز في Firebase (بيتفعّل جوّه تطبيق الأندرويد بس) =====
+let PUSH_TOKEN=null;
+async function initPush(){try{
+ if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform())return;
+ const P=(Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)||Capacitor.registerPlugin('PushNotifications');
+ let st=await P.checkPermissions();if(st.receive!=='granted')st=await P.requestPermissions();
+ if(st.receive!=='granted')return;
+ P.addListener('registration',async t=>{PUSH_TOKEN=t.token;const c=cred();if(c)await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.token,p_platform:'android'})});
+ P.addListener('registrationError',()=>{});
+ P.addListener('pushNotificationReceived',n=>{bigNote(n.body||n.title||'إشعار جديد');if(tab==='chat')fetchSubMsgs()});
+ P.addListener('pushNotificationActionPerformed',()=>{go('chat')});
+ await P.register();
+}catch(e){}}
+async function killPush(){try{const c=cred();if(c&&PUSH_TOKEN)await sb.rpc('sub_push_unregister',{p_phone:c.p,p_pin:c.k,p_token:PUSH_TOKEN})}catch(e){}PUSH_TOKEN=null}
+
 const unreadN=()=>mode==='owner'?O.msgs.filter(m=>!m.from_owner&&!m.seen).length:((S&&S.unread)||0);
 function refreshBadge(){const e=$('#nbc');if(e){const n=unreadN();e.textContent=n;e.style.display=n?'':'none'}}
 const fmtT=d=>{const x=new Date(d);return x.toLocaleDateString('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit'})+' '+x.toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'})};
@@ -163,7 +178,7 @@ let tick=0;setInterval(async()=>{if(document.hidden)return;tick++;
 function render(){const a=$('#app');if(mode!=='sub'&&mode!=='owner'){a.innerHTML=loginScreen();return}
  a.innerHTML=tab==='chat'?subChat():tab==='matches'?matchesScreen():tab==='renew'?renewScreen():subScreen();
  const cm=$('#cm');if(cm)cm.scrollTop=cm.scrollHeight}
-(async()=>{if(await loadSub()){mode='sub';lastUn=unreadN();const d=left(S),an=(S.pay&&S.pay.announcement)||'';render();if(d<=3)bigNote(d<0?'اشتراكك منتهي من '+(-d)+' يوم. جدّده دلوقتي':d===0?'اشتراكك بينتهي النهاردة. جدّده دلوقتي':'اشتراكك هينتهي بعد '+d+' يوم. جدّده دلوقتي',()=>go('renew'));else if(an&&localStorage.getItem('seenAnn')!==an){bigNote('📢 '+an);localStorage.setItem('seenAnn',an)}}render()})();
+(async()=>{if(await loadSub()){mode='sub';initPush();lastUn=unreadN();const d=left(S),an=(S.pay&&S.pay.announcement)||'';render();if(d<=3)bigNote(d<0?'اشتراكك منتهي من '+(-d)+' يوم. جدّده دلوقتي':d===0?'اشتراكك بينتهي النهاردة. جدّده دلوقتي':'اشتراكك هينتهي بعد '+d+' يوم. جدّده دلوقتي',()=>go('renew'));else if(an&&localStorage.getItem('seenAnn')!==an){bigNote('📢 '+an);localStorage.setItem('seenAnn',an)}}render()})();
 
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
