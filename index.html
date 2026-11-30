@@ -40,7 +40,27 @@ nav a b{display:block;font-size:20px}nav a.on{color:var(--g);font-weight:700}
 .shot{width:100%;max-height:90px;object-fit:cover;border-radius:8px;margin-top:6px;background:#e2e8f0;display:block}
 .tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{padding:9px;font-size:14px}
 .ann{background:#ede9fe;color:#4c1d95;border-radius:12px;padding:12px;margin-bottom:12px;font-weight:700;font-size:14px;line-height:1.7}.disc{background:#dc2626;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}a.wa{background:#16a34a;text-decoration:none;display:inline-block;color:#fff;border-radius:12px}textarea{font-family:inherit}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.st{background:#fff;border-radius:14px;padding:10px 4px;text-align:center;box-shadow:0 1px 4px #0001}.st b{display:block;font-size:20px;color:var(--g)}.st span{font-size:11px;color:var(--m)}nav a{position:relative}.nbc{position:absolute;top:4px;right:50%;margin-right:-26px;background:var(--r);color:#fff;border-radius:99px;font-size:11px;font-style:normal;padding:1px 6px}.cm{height:55vh;max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px}.bub{max-width:80%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.6;word-break:break-word}.bub small{display:block;font-size:10px;opacity:.7;margin-top:2px}.bub.me{align-self:flex-start;background:var(--g);color:#fff}.bub.ot{align-self:flex-end;background:#ede9fe}select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px;margin:6px 0 10px;background:#fff}</style>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6d28d9"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6d28d9"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><style>
+.ann{font-size:17px!important;padding:16px!important;border-radius:16px!important;line-height:1.75!important;box-shadow:0 3px 10px #4c1d9522}
+.nbc{font-size:13px!important;padding:2px 8px!important}.bub{font-size:15.5px!important}
+.bn{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:406px;background:#4c1d95;color:#fff;padding:16px;border-radius:18px;z-index:10;font-size:18px;font-weight:700;box-shadow:0 8px 24px #0005;cursor:pointer;text-align:center;line-height:1.6}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;background:#fff;color:var(--t);border-radius:14px;padding:9px 16px;font-size:14px;width:auto;box-shadow:0 1px 3px #0001;line-height:1.35;font-weight:700}
+.chip small{display:block;font-size:11px;font-weight:400;opacity:.7}.chip.on{background:var(--g);color:#fff}
+.chip.lg{border-radius:99px;padding:8px 14px;font-size:13px}
+.lgc{background:#fff;border-radius:18px;margin-bottom:14px;overflow:hidden;box-shadow:0 2px 8px #4c1d9522}
+.lgh{background:linear-gradient(135deg,var(--g),var(--g2));color:#fff;padding:10px 14px;font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.lgh span{font-weight:400;font-size:12px;opacity:.9;white-space:nowrap}
+.lgh.lv{background:linear-gradient(135deg,#dc2626,#f97316)}
+.mr{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:6px;padding:12px 8px;border-bottom:1px solid #f1f5f9}.mr:last-child{border:0}
+.mr.on{background:#fff7f7}
+.tm2{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:13px;font-weight:700;line-height:1.35;word-break:break-word}
+.crest{width:38px;height:38px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;font-weight:700}
+.mid{text-align:center;line-height:1.3}.scr{font-size:24px;direction:ltr;display:block;font-weight:700}.scr.lv{color:var(--r)}
+.tmx{font-size:20px;color:var(--g);display:block;direction:ltr;font-weight:700}
+.upd{font-size:12px;color:var(--m);margin:2px 0 10px;display:flex;justify-content:space-between;align-items:center}
+.upd button{padding:6px 12px;font-size:13px}
+</style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>// ===== املا القيمتين دول من Supabase > Project Settings > API (الـ anon key مسموح يتحط في الصفحة، الحماية في RLS) =====
 // ===== اسم التطبيق: غيّره هنا بس =====
@@ -56,7 +76,8 @@ let M={t:0,g:[],err:false,loading:false};
 let mode=null,tab='sub',ownerTab='reqs',sel=null,msg='',S=null,O={reqs:[],subs:[],plans:[],pay:{},dists:[],msgs:[],codes:[]},P=null,UID=null,CH=[],chatWith=null,promo=null,pmsg='',imgFile=null,busy=false;
 const left=s=>Math.ceil((ts(s.exp)-today())/DAY);
 const status=s=>{const d=left(s);return d<0?['منتهي','b-bad']:d<=7?['ينتهي قريبًا','b-warn']:['فعّال','b-ok']};
-function toast(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:99px;z-index:9;font-size:14px';document.body.append(e);setTimeout(()=>e.remove(),2500)}
+function toast(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:14px 26px;border-radius:18px;z-index:9;font-size:17px;font-weight:700;max-width:92%;text-align:center;line-height:1.6;box-shadow:0 6px 20px #0004';document.body.append(e);setTimeout(()=>e.remove(),3500)}
+let lastUn=null;function bigNote(t,fn){const e=document.createElement('div');e.className='bn';e.textContent='🔔 '+t;e.onclick=()=>{e.remove();fn&&fn()};document.body.append(e);setTimeout(()=>e.remove(),9000)}
 function shell(title,sub,body){const nav=mode==='owner'?[['owner','📋','الإدارة'],['chat','💬','الرسائل'],['matches','⚽','المباريات'],['out','🚪','خروج']]:[['sub','👤','اشتراكي'],['renew','🔄','تجديد'],['chat','💬','دردشة'],['matches','⚽','المباريات'],['out','🚪','خروج']];
  const dl=(mode==='sub'&&S)?left(S):99,rem=dl<=3?`<div class="ann" style="background:#fee2e2;color:#7f1d1d">⏰ ${dl<0?'اشتراكك منتهي من '+(-dl)+' يوم':dl===0?'اشتراكك بينتهي النهاردة':'اشتراكك هينتهي بعد '+dl+' يوم'}. جدّد دلوقتي من تبويب تجديد.</div>`:'';
  const an=rem+((mode==='sub'&&S&&S.pay&&S.pay.announcement)?`<div class="ann">📢 ${esc(S.pay.announcement)}</div>`:'');
@@ -86,17 +107,36 @@ async function sendReq(){if(busy)return;const ref=$('#ref').value.trim();if(!img
 const LEAGUES=[['eng.1','الدوري الإنجليزي الممتاز'],['esp.1','الدوري الإسباني'],['ita.1','الدوري الإيطالي'],['ger.1','الدوري الألماني'],['fra.1','الدوري الفرنسي'],['uefa.champions','دوري أبطال أوروبا'],['uefa.europa','الدوري الأوروبي'],['caf.champions','دوري أبطال أفريقيا'],['caf.confed','كأس الكونفدرالية الأفريقية'],['ksa.1','الدوري السعودي'],['fifa.worldq.caf','تصفيات كأس العالم - أفريقيا']];
 const cairoDate=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const cairoTime=d=>new Date(d).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'});
-async function loadMatches(force){if(M.loading||(!force&&Date.now()-M.t<120000))return;M.loading=true;const day=cairoDate(Date.now()),ymd=day.replace(/-/g,'');let ok=0;
+const MD={};let mDay=1,mLg=-1,mLgList=[];
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const dayList=()=>{const t=cairoDate(Date.now());return [-1,0,1,2,3].map(n=>{const d=addDays(t,n);return{d,n,nm:n===-1?'أمس':n===0?'النهاردة':n===1?'بكرة':new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG',{weekday:'long',timeZone:'UTC'}),dn:d.slice(8)+'/'+d.slice(5,7)}})};
+async function loadMatches(force){const day=dayList()[mDay],D=MD[day.d];if(M.loading||(!force&&D&&Date.now()-D.t<120000))return;M.loading=true;const ymd=day.d.replace(/-/g,'');let ok=0;
  const res=await Promise.all(LEAGUES.map(async([slug,name])=>{try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`);if(!r.ok)throw 0;const j=await r.json();ok++;
-  const ms=(j.events||[]).filter(e=>cairoDate(e.date)===day).map(e=>{const c=e.competitions[0],h=c.competitors.find(x=>x.homeAway==='home'),a=c.competitors.find(x=>x.homeAway==='away'),st=e.status.type.state;return{t:cairoTime(e.date),k:e.date,h:h.team.displayName,a:a.team.displayName,sc:st==='pre'?'':`${h.score} - ${a.score}`,st,clk:e.status.displayClock||''}}).sort((x,y)=>x.k<y.k?-1:1);
+  const ms=(j.events||[]).filter(e=>cairoDate(e.date)===day.d).map(e=>{const c=e.competitions[0],h=c.competitors.find(x=>x.homeAway==='home'),a=c.competitors.find(x=>x.homeAway==='away'),st=e.status.type.state;return{t:cairoTime(e.date),k:e.date,h:h.team.displayName,a:a.team.displayName,hs:st==='pre'?null:h.score,as:st==='pre'?null:a.score,st,clk:e.status.displayClock||''}}).sort((x,y)=>x.k<y.k?-1:1);
   return ms.length?{l:name,m:ms}:null}catch(e){return null}}));
- M={t:Date.now(),g:res.filter(Boolean),err:ok===0,loading:false};render()}
-function extraGroup(){const t=(mode==='owner'?O.pay:(S&&S.pay)||{}).extra_matches||'';const m=t.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length>=3&&x[1]&&x[2]).map(x=>({t:x[3]||'',h:x[1],a:x[2],sc:'',st:'pre',clk:'',l:x[0]}));return m.length?{l:'مباريات من المالك',m}:null}
-function matchesScreen(){loadMatches();const gs=[extraGroup(),...M.g].filter(Boolean);
- return shell('مباريات النهاردة',cairoDate(Date.now()),`<div class="note">مصدر مجاني غير رسمي للدوريات الكبرى والأفريقية، والأوقات بتوقيت القاهرة. ممكن يتأخر أو يقف. <b>الدوري المصري مش بيتجاب أوتوماتيك</b>، بيظهر لو المالك كتبه يدوي.</div>
- <button class="sec sm" onclick="M.t=0;loadMatches(true);render()" style="margin-bottom:10px">🔄 تحديث</button>
- ${M.loading&&!M.t?'<p class="sub">بنحمّل المباريات...</p>':''}${M.err?'<div class="note">مقدرناش نجيب المباريات دلوقتي. جرّب تاني بعد شوية.</div>':''}
- ${gs.map(g=>`<div class="card"><div class="lg" style="margin-top:0">${esc(g.l)}</div>${g.m.map(m=>`<div class="match"><span class="tm">${m.t}</span><span class="tn">${esc(m.h)} × ${esc(m.a)}</span><span class="sc">${m.st==='in'?`<span class="live">● مباشر ${esc(m.clk)}</span><br>`:m.st==='post'?'<span class="sub">انتهت</span><br>':''}${m.sc}</span></div>`).join('')}</div>`).join('')||(M.t&&!M.err?'<p class="sub">مفيش مباريات النهاردة في الدوريات المتابعة.</p>':'')}`)}
+ MD[day.d]={t:Date.now(),g:res.filter(Boolean),err:ok===0};M.loading=false;M.t=Date.now();render()}
+const normDate=x=>String(x||'').trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[\/.]/g,'-');
+function extraGroups(day){const t=(mode==='owner'?O.pay:(S&&S.pay)||{}).extra_matches||'';const by={};
+ t.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length>=3&&x[1]&&x[2]).forEach(x=>{const dt=normDate(x[4]);if(dt?dt!==day.d:day.n!==0)return;(by[x[0]||'مباريات من المالك']=by[x[0]||'مباريات من المالك']||[]).push({t:x[3]||'',h:x[1],a:x[2],hs:null,as:null,st:'pre',clk:'',k:x[3]||''})});
+ return Object.entries(by).map(([l,m])=>({l,m:m.sort((a,b)=>a.k<b.k?-1:1)}))}
+const hue=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return h};
+const crest=n=>`<i class="crest" style="background:hsl(${hue(n)} 50% 42%)">${esc(String(n).trim().charAt(0))}</i>`;
+function matchRow(m){const live=m.st==='in',done=m.st==='post',has=m.hs!=null;
+ const mid=has?`<span class="scr ${live?'lv':''}">${esc(m.as)} - ${esc(m.hs)}</span>${live?`<span class="live">● مباشر ${esc(m.clk)}</span>`:done?'<span class="sub">انتهت</span>':''}`:`<span class="tmx">${esc(m.t||'—')}</span><span class="sub">${m.t?'بتوقيت القاهرة':'الوقت لسه'}</span>`;
+ return `<div class="mr ${live?'on':''}"><div class="tm2">${crest(m.h)}${esc(m.h)}</div><div class="mid">${mid}</div><div class="tm2">${crest(m.a)}${esc(m.a)}</div></div>`}
+const setDay=i=>{mDay=i;mLg=-1;render()},setLg=i=>{mLg=i;render()};
+function matchesScreen(){const days=dayList(),day=days[mDay];loadMatches();const D=MD[day.d]||{g:[],t:0,err:false};
+ const gs=[...extraGroups(day),...(D.g||[])];mLgList=gs.map(g=>g.l);if(mLg>=gs.length)mLg=-1;
+ const live=gs.flatMap(g=>g.m.filter(m=>m.st==='in')),total=gs.reduce((a,g)=>a+g.m.length,0),show=mLg<0?gs:[gs[mLg]];
+ const hm=D.t?new Date(D.t).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}):'';
+ return shell('جدول المباريات',day.nm+' · '+day.dn,`<div class="chips">${days.map((x,i)=>`<button class="chip ${i===mDay?'on':''}" onclick="setDay(${i})">${x.nm}<small>${x.dn}</small></button>`).join('')}</div>
+ ${gs.length>1?`<div class="chips"><button class="chip lg ${mLg<0?'on':''}" onclick="setLg(-1)">الكل (${total})</button>${gs.map((g,i)=>`<button class="chip lg ${mLg===i?'on':''}" onclick="setLg(${i})">${esc(g.l)} (${g.m.length})</button>`).join('')}</div>`:''}
+ <div class="upd"><span>${M.loading?'بنحمّل...':(hm?'آخر تحديث '+hm:'')}</span><button class="sec sm" onclick="loadMatches(true)">🔄 تحديث</button></div>
+ ${D.err&&!gs.length?'<div class="note">مقدرناش نجيب المباريات دلوقتي. جرّب تاني بعد شوية.</div>':''}
+ ${mLg<0&&live.length?`<div class="lgc"><div class="lgh lv">● مباشر دلوقتي<span>${live.length} مباراة</span></div>${live.map(matchRow).join('')}</div>`:''}
+ ${show.map(g=>`<div class="lgc"><div class="lgh">${esc(g.l)}<span>${g.m.length} مباراة</span></div>${g.m.map(matchRow).join('')}</div>`).join('')||(D.t&&!D.err?'<div class="card"><p class="sub" style="text-align:center;padding:14px">مفيش مباريات في اليوم ده في الدوريات المتابعة.</p></div>':'')}
+ <div class="note">مصدر مجاني غير رسمي للدوريات الكبرى والأفريقية، والأوقات بتوقيت القاهرة، وممكن يتأخر أو يقف. الدوري المصري بيظهر لو المالك كتبه يدوي.</div>`)}
+
 function supportBtn(){const w=normPhone((S.pay&&S.pay.support_whatsapp)||'');if(w.length<10)return '';const n=w.startsWith('20')?w:'20'+w.replace(/^0/,'');
  return `<a class="btn wa" style="display:block;text-align:center;text-decoration:none;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent('أهلاً، أنا '+S.name+' ومحتاج مساعدة بخصوص اشتراكي.')}">💬 تواصل مع الدعم على واتساب</a>`}
 const finalPrice=pl=>promo?Math.round(pl.price*(100-promo.percent)/100):pl.price;
@@ -117,12 +157,13 @@ function subChat(){return shell('دردشة مع '+(S.dist||'المالك'),'',`
 async function markSeen(p){const un=O.msgs.filter(m=>m.phone===p&&!m.from_owner&&!m.seen);if(!un.length)return;un.forEach(m=>m.seen=true);await sb.from('messages').update({seen:true}).eq('phone',p).eq('from_owner',false);refreshBadge()}
 function openChat(p){tab='chat';chatWith=p;markSeen(p);render()}
 let tick=0;setInterval(async()=>{if(document.hidden)return;tick++;
- if(mode==='sub'){if(tab==='chat')await fetchSubMsgs();else if(tick%10===0){if(await loadSub())refreshBadge()}}
+ if(mode==='sub'){if(tab==='chat')await fetchSubMsgs();else if(tick%10===0){if(await loadSub()){refreshBadge();const n=unreadN();if(lastUn!==null&&n>lastUn)bigNote('وصلتك رسالة جديدة من '+(S.dist||'المالك'),()=>go('chat'));lastUn=n}}}
+ if(tab==='matches'&&tick%20===0)loadMatches(true);
  },6000);
 function render(){const a=$('#app');if(mode!=='sub'&&mode!=='owner'){a.innerHTML=loginScreen();return}
  a.innerHTML=tab==='chat'?subChat():tab==='matches'?matchesScreen():tab==='renew'?renewScreen():subScreen();
  const cm=$('#cm');if(cm)cm.scrollTop=cm.scrollHeight}
-(async()=>{if(await loadSub())mode='sub';render()})();
+(async()=>{if(await loadSub()){mode='sub';lastUn=unreadN();const d=left(S),an=(S.pay&&S.pay.announcement)||'';render();if(d<=3)bigNote(d<0?'اشتراكك منتهي من '+(-d)+' يوم. جدّده دلوقتي':d===0?'اشتراكك بينتهي النهاردة. جدّده دلوقتي':'اشتراكك هينتهي بعد '+d+' يوم. جدّده دلوقتي',()=>go('renew'));else if(an&&localStorage.getItem('seenAnn')!==an){bigNote('📢 '+an);localStorage.setItem('seenAnn',an)}}render()})();
 
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
