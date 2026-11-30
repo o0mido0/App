@@ -143,19 +143,23 @@ const finalPrice=pl=>promo?Math.round(pl.price*(100-promo.percent)/100):pl.price
 async function applyCode(){const c=cred(),code=$('#pc').value.trim();if(!code){promo=null;pmsg='';return render()}const{data}=await sb.rpc('sub_code',{p_phone:c.p,p_pin:c.k,p_code:code});if(data&&data.ok){promo={code:code.toUpperCase(),percent:data.percent};pmsg=''}else{promo=null;pmsg='الكود غلط أو منتهي أو مش مناسب لاشتراكك.'}render()}
 // ===== المالك / الموزع =====
 const cred=()=>JSON.parse(localStorage.getItem('cred')||'null');
-// ===== إشعارات: تسجيل الجهاز في Firebase (بيتفعّل جوّه تطبيق الأندرويد بس) =====
+// ===== إشعارات (نسخة تشخيص مؤقتة — بتكتب كل خطوة على الشاشة) =====
 let PUSH_TOKEN=null;
+function pd(m){toast('تشخيص: '+m)}
 async function initPush(){try{
- if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform())return;
+ if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform()){pd('مش جوّه التطبيق (Capacitor مش موجود)');return}
+ pd('Capacitor موجود ✅');
  const P=(Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)||Capacitor.registerPlugin('PushNotifications');
- let st=await P.checkPermissions();if(st.receive!=='granted')st=await P.requestPermissions();
- if(st.receive!=='granted')return;
- P.addListener('registration',async t=>{PUSH_TOKEN=t.token;const c=cred();if(c)await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.token,p_platform:'android'})});
- P.addListener('registrationError',()=>{});
+ let st=await P.checkPermissions();pd('الإذن الحالي = '+st.receive);
+ if(st.receive!=='granted'){st=await P.requestPermissions();pd('بعد الطلب = '+st.receive)}
+ if(st.receive!=='granted'){pd('الإذن مرفوض — الإشعارات مش هتشتغل');return}
+ P.addListener('registration',async t=>{PUSH_TOKEN=t.token;pd('التوكن وصل ('+t.token.slice(0,10)+'...)');
+  const c=cred();if(c){const r=await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.token,p_platform:'android'});pd(r.error?'فشل حفظ التوكن: '+(r.error.message||'خطأ'):'التوكن اتحفظ ✅')}});
+ P.addListener('registrationError',e=>pd('خطأ تسجيل FCM: '+JSON.stringify(e).slice(0,120)));
  P.addListener('pushNotificationReceived',n=>{bigNote(n.body||n.title||'إشعار جديد');if(tab==='chat')fetchSubMsgs()});
  P.addListener('pushNotificationActionPerformed',()=>{go('chat')});
- await P.register();
-}catch(e){}}
+ await P.register();pd('register() اتطلب ✅');
+}catch(e){pd('استثناء: '+(e&&e.message||e))}}
 async function killPush(){try{const c=cred();if(c&&PUSH_TOKEN)await sb.rpc('sub_push_unregister',{p_phone:c.p,p_pin:c.k,p_token:PUSH_TOKEN})}catch(e){}PUSH_TOKEN=null}
 
 const unreadN=()=>mode==='owner'?O.msgs.filter(m=>!m.from_owner&&!m.seen).length:((S&&S.unread)||0);
