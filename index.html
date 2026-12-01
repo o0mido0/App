@@ -82,12 +82,18 @@ function shell(title,sub,body){const nav=mode==='owner'?[['owner','📋','الإ
  const dl=(mode==='sub'&&S)?left(S):99,rem=dl<=3?`<div class="ann" style="background:#fee2e2;color:#7f1d1d">⏰ ${dl<0?'اشتراكك منتهي من '+(-dl)+' يوم':dl===0?'اشتراكك بينتهي النهاردة':'اشتراكك هينتهي بعد '+dl+' يوم'}. جدّد دلوقتي من تبويب تجديد.</div>`:'';
  const an=rem+((mode==='sub'&&S&&S.pay&&S.pay.announcement)?`<div class="ann">📢 ${esc(S.pay.announcement)}</div>`:'');
  return `<header><h1>${title}</h1><p>${sub||''}</p></header><main>${an}${body}</main><nav>${nav.map(n=>`<a class="${tab===n[0]?'on':''}" onclick="go('${n[0]}')"><b>${n[1]}</b>${n[2]}${n[0]==='chat'?`<i class="nbc" id="nbc" ${unreadN()?'':'style="display:none"'}>${unreadN()}</i>`:''}</a>`).join('')}</nav>`}
-async function go(t){if(t==='out'){await killPush();localStorage.removeItem('cred');mode=null;S=null;msg='';return render()}if(t==='chat'&&mode==='owner')chatWith=null;tab=t;msg='';if(t==='sub'&&mode==='sub')await loadSub();render();scrollTo(0,0);if(t==='chat'&&mode==='sub')fetchSubMsgs()}
+async function go(t){if(t==='out'){await killPush();localStorage.removeItem('cred');try{sessionStorage.removeItem('alive')}catch(e){}mode=null;S=null;msg='';return render()}if(t==='chat'&&mode==='owner')chatWith=null;tab=t;msg='';if(t==='sub'&&mode==='sub')await loadSub();render();scrollTo(0,0);if(t==='chat'&&mode==='sub')fetchSubMsgs()}
 function loginScreen(){return `<header style="padding-top:50px;padding-bottom:36px"><h1 style="font-size:26px">${APP_NAME}</h1><p>تابع اشتراكك وجدده بسهولة</p></header><main>
-<div class="card"><label>الاسم أو رقم الموبايل</label><input id="ph" type="text" placeholder="مثال: أحمد علي أو 01012345678" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><button onclick="subLogin()">دخول</button>
+<div class="card"><label>الاسم أو رقم الموبايل</label><input id="ph" type="text" placeholder="مثال: أحمد علي أو 01012345678" value="${esc(savedLogin().i||'')}" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><label style="display:flex;align-items:center;gap:8px;margin:10px 0 4px"><input id="rem" type="checkbox" style="width:auto;margin:0" ${localStorage.getItem('noRem')==='1'?'':'checked'}> تذكرني (يفضل داخل التطبيق ومحفوظ اسمك على الجهاز)</label><button onclick="subLogin()">دخول</button>
 <p style="color:var(--r);font-size:13px;margin-top:8px">${msg}</p></div></main>`}
+const AR_D='٠١٢٣٤٥٦٧٨٩',arToEn=t=>String(t||'').replace(/[٠-٩]/g,c=>String(AR_D.indexOf(c)));
+const savedLogin=()=>{try{return JSON.parse(localStorage.getItem('savedLogin')||'{}')||{}}catch(e){return{}}};
+try{const x=savedLogin();if(x.k!==undefined){delete x.k;localStorage.setItem('savedLogin',JSON.stringify(x))}}catch(e){}
+try{if(localStorage.getItem('noRem')==='1'&&!sessionStorage.getItem('alive'))localStorage.removeItem('cred')}catch(e){}
+function rememberSub(id,k){const r=$('#rem');const on=!r||r.checked;try{if(on){localStorage.setItem('savedLogin',JSON.stringify({i:id}));localStorage.removeItem('noRem')}else{localStorage.removeItem('savedLogin');localStorage.setItem('noRem','1')}sessionStorage.setItem('alive','1')}catch(e){}}
 async function subLogin(){
- const id=$('#ph').value.trim(),k=$('#pin').value.trim();
+ const id0=$('#ph').value.trim(),k=arToEn($('#pin').value.trim());const remBox=$('#rem');
+ const id=/^[0-9٠-٩+\s()\-]+$/.test(id0)?arToEn(id0):id0;
  if(!id||!k){msg='اكتب الاسم أو رقم الموبايل والكود السري.';return render()}
  let p=null;
  const looksPhone=/^[0-9٠-٩+\s()\-]+$/.test(id);
@@ -104,11 +110,23 @@ async function subLogin(){
  }
  localStorage.setItem('cred',JSON.stringify({p:p,k:k}));
  if(!await loadSub()){localStorage.removeItem('cred');msg='الاسم/الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}
- mode='sub';tab='sub';render();initPush()}
+
+ rememberSub(id0,k);mode='sub';tab='sub';render();initPush()}
+let macBusy=false;
+async function saveMac(){if(macBusy)return;const c=cred();if(!c)return;const v=(($('#macin')||{}).value||'').trim();
+ const h=v.replace(/[:.\-\s]/g,'');if(!/^[0-9a-fA-F]{12}$/.test(h))return toast('الـ MAC لازم 12 حرف/رقم (0-9 و A-F)، زي AA:BB:CC:DD:EE:FF');
+ macBusy=true;const{data,error}=await sb.rpc('sub_set_mac',{p_phone:c.p,p_pin:c.k,p_mac:v});macBusy=false;
+ if(error)return toast(/schema cache|does not exist|Could not find/i.test(error.message||'')?'تسجيل الـ MAC لسه ما اشتغلش. كلّم المالك.':'حصلت مشكلة في الاتصال. جرّب تاني.');
+ const st=data&&data.status;
+ if(st==='ok'){S.mac=data.mac;toast('اتسجّل ✅ والمالك اتبلّغ');return render()}
+ if(st==='dup')return toast('الـ MAC ده مسجّل لمشترك تاني. راجعه، أو كلّم المالك.');
+ if(st==='locked'){await loadSub();toast('الـ MAC اتسجّل قبل كده. التعديل من المالك.');return render()}
+ if(st==='bad')return toast('الـ MAC مش صحيح. لازم 12 حرف/رقم (0-9 و A-F).');
+ toast('بياناتك مش متطابقة. اطلع وادخل تاني.')}
 async function loadSub(){const c=JSON.parse(localStorage.getItem('cred')||'null');if(!c)return false;const{data,error}=await sb.rpc('sub_me',{p_phone:c.p,p_pin:c.k});if(error||!data)return false;S=data;sel=sel||(data.plans[0]||{}).id;try{const f=await sb.rpc('sub_get_fav',{p_phone:c.p,p_pin:c.k});S.fav_team=(f&&f.data)||null}catch(e){}return true}
 function _subBase(){const[st,c]=status(S),d=left(S),tot=Math.max(1,(ts(S.exp)-ts(S.start))/DAY),pct=Math.max(0,Math.min(100,d/tot*100));
  return shell('أهلاً '+S.name,'',`<div class="card"><div class="row"><h3>حالة الاشتراك</h3><span class="badge ${c}">${st}</span></div><div class="big">${d<0?'انتهى من '+(-d):d} <span style="font-size:18px;font-weight:400">${d<0?'يوم':'يوم متبقي'}</span></div><div class="bar"><i style="width:${pct}%"></i></div><p class="sub" style="margin-top:10px">تاريخ الانتهاء: <b>${S.exp}</b></p></div>
- ${S.mac?`<div class="card"><div class="sub">MAC الجهاز المسجّل</div><div style="font-family:monospace;font-size:18px;font-weight:700;direction:ltr;text-align:right;margin-top:4px">${esc(S.mac)}</div><div class="sub" style="margin-top:4px">لو غلط كلّم المالك يعدّله.</div></div>`:''}${S.pending?'<div class="card"><span class="badge b-wait">طلب تجديد قيد المراجعة</span><p class="sub" style="margin-top:8px">المالك هيراجع التحويل ويجدد لك.</p></div>':`<button onclick="go('renew')">🔄 جدّد اشتراكك</button>`}${supportBtn()}`)}
+ ${!S.mac?`<div class="card"><div class="sub" style="font-weight:700;color:var(--t,#0f172a)">سجّل الـ MAC بتاع جهازك</div><input id="macin" dir="ltr" placeholder="AA:BB:CC:DD:EE:FF" style="text-align:left;font-family:monospace;margin:8px 0" maxlength="17"><button class="sm" onclick="saveMac()">حفظ</button><div class="sub" style="margin-top:6px">12 حرف/رقم (0-9 و A-F). بتسجّله مرة واحدة، ولو غلط كلّم المالك يعدّله.</div></div>`:''}${S.mac?`<div class="card"><div class="sub">MAC الجهاز المسجّل</div><div style="font-family:monospace;font-size:18px;font-weight:700;direction:ltr;text-align:right;margin-top:4px">${esc(S.mac)}</div><div class="sub" style="margin-top:4px">لو غلط كلّم المالك يعدّله.</div></div>`:''}${S.pending?'<div class="card"><span class="badge b-wait">طلب تجديد قيد المراجعة</span><p class="sub" style="margin-top:8px">المالك هيراجع التحويل ويجدد لك.</p></div>':`<button onclick="go('renew')">🔄 جدّد اشتراكك</button>`}${supportBtn()}`)}
 function subScreen(){const h=_subBase();const i=h.indexOf('</main>');return i<0?h:h.slice(0,i)+favCard()+h.slice(i)}
 function renewScreen(){const P=S.pay,pl=S.plans.find(p=>p.id===sel)||{};
  return shell('تجديد الاشتراك','اختار الباقة وادفع وابعت الإثبات',`<div class="lg">1) اختار الباقة</div>${S.plans.map(p=>`<div class="plan ${sel===p.id?'sel':''}" onclick="sel='${p.id}';render()"><span><b>${p.name}</b><br><span class="sub">${p.days} يوم</span></span><span style="text-align:left">${p.badge?`<span class="disc">${esc(p.badge)}</span><br>`:''}${p.old_price?`<s class="sub">${p.old_price}</s> `:''}<b style="color:var(--g)">${p.price} ج.م</b></span></div>`).join('')}
@@ -277,13 +295,22 @@ const unreadN=()=>mode==='owner'?O.msgs.filter(m=>!m.from_owner&&!m.seen).length
 function refreshBadge(){const e=$('#nbc');if(e){const n=unreadN();e.textContent=n;e.style.display=n?'':'none'}}
 const fmtT=d=>{const x=new Date(d);return x.toLocaleDateString('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit'})+' '+x.toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'})};
 function bubblesHtml(){const own=mode==='owner',L=own?O.msgs.filter(m=>m.phone===chatWith):CH;
- return L.map(m=>`<div class="bub ${(own?m.from_owner:!m.from_owner)?'me':'ot'}">${esc(m.body)}<small>${fmtT(m.created_at)}</small></div>`).join('')||'<p class="sub" style="text-align:center;padding:20px">ابدأ المحادثة.</p>'}
+ return L.map(m=>`<div class="bub ${(own?m.from_owner:!m.from_owner)?'me':'ot'}">${esc(m.body)}<small>${fmtT(m.created_at)}${!own&&m.id!=null?` <a class="dmsg" onclick="delMyMsg(${m.id})" style="cursor:pointer;margin-inline-start:8px">🗑</a>`:''}</small></div>`).join('')||'<p class="sub" style="text-align:center;padding:20px">ابدأ المحادثة.</p>'}
 function updBubbles(){const el=$('#cm');if(!el)return;const end=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=bubblesHtml();if(end)el.scrollTop=el.scrollHeight}
 async function fetchSubMsgs(){const c=cred();if(!c)return;const{data}=await sb.rpc('sub_msgs',{p_phone:c.p,p_pin:c.k});if(data){CH=data;S.unread=0;updBubbles();refreshBadge()}}
 async function sendMsg(){const el=$('#cin'),b=(el.value||'').trim();if(!b)return;el.value='';
  if(mode==='sub'){const c=cred();const{data}=await sb.rpc('sub_send',{p_phone:c.p,p_pin:c.k,p_body:b});if(!data)toast('الرسالة ماتبعتتش، جرّب تاني');await fetchSubMsgs()}
  else{if(await dbOk(sb.from('messages').insert({phone:chatWith,from_owner:true,body:b})))await loadMsgs();updBubbles()}}
-function subChat(){return shell('دردشة مع '+(S.dist||'المالك'),'',`<div class="card" style="padding:8px"><div id="cm" class="cm">${bubblesHtml()}</div></div><div class="row"><input id="cin" maxlength="500" placeholder="اكتب رسالتك..." style="margin:0;flex:1" onkeydown="if(event.key==='Enter')sendMsg()"><button class="sm" onclick="sendMsg()">إرسال</button></div><p class="sub" style="margin-top:8px">الرد مش فوري. بيرد لما يفتح التطبيق.</p>`)}
+function subChat(){return shell('دردشة مع '+(S.dist||'المالك'),'',`<div class="row" style="margin-bottom:10px;justify-content:flex-start"><button class="sm red" onclick="clearMyChat()">🗑 مسح الدردشة كلها</button></div><div class="card" style="padding:8px"><div id="cm" class="cm">${bubblesHtml()}</div></div><div class="row"><input id="cin" maxlength="500" placeholder="اكتب رسالتك..." style="margin:0;flex:1" onkeydown="if(event.key==='Enter')sendMsg()"><button class="sm" onclick="sendMsg()">إرسال</button></div><p class="sub" style="margin-top:8px">الرد مش فوري. بيرد لما يفتح التطبيق. المسح بيشيل الرسايل من عندك إنت بس، المالك بيفضل شايفها.</p>`)}
+const DELMISS=/schema cache|does not exist|Could not find/i;
+async function delMyMsg(id){if(!confirm('تمسح الرسالة دي من عندك؟ المالك هيفضل شايفها.'))return;const c=cred();if(!c)return;
+ const{data,error}=await sb.rpc('sub_msg_hide',{p_phone:c.p,p_pin:c.k,p_id:id});
+ if(error)return toast(DELMISS.test(error.message||'')?'المسح لسه ما اشتغلش. كلّم المالك.':'حصلت مشكلة. جرّب تاني.');
+ if(!data)return toast('حصلت مشكلة. جرّب تاني.');toast('اتمسحت ✅');await fetchSubMsgs();updBubbles()}
+async function clearMyChat(){if(!CH.length)return toast('مفيش رسايل تتمسح');if(!confirm('تمسح الدردشة كلها ('+CH.length+' رسالة) من عندك؟ المالك هيفضل شايفها ومش هترجع عندك.'))return;const c=cred();if(!c)return;
+ const{data,error}=await sb.rpc('sub_chat_hide',{p_phone:c.p,p_pin:c.k});
+ if(error)return toast(DELMISS.test(error.message||'')?'المسح لسه ما اشتغلش. كلّم المالك.':'حصلت مشكلة. جرّب تاني.');
+ if(data==null||data<0)return toast('حصلت مشكلة. جرّب تاني.');toast('اتمسحت الدردشة ✅');CH=[];await fetchSubMsgs();updBubbles()}
 async function markSeen(p){const un=O.msgs.filter(m=>m.phone===p&&!m.from_owner&&!m.seen);if(!un.length)return;un.forEach(m=>m.seen=true);await sb.from('messages').update({seen:true}).eq('phone',p).eq('from_owner',false);refreshBadge()}
 function openChat(p){tab='chat';chatWith=p;markSeen(p);render()}
 let tick=0;setInterval(async()=>{if(document.hidden)return;tick++;
