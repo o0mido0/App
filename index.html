@@ -153,8 +153,8 @@ async function initPush(){try{
  let st=await P.checkPermissions();pd('الإذن الحالي = '+st.receive);
  if(st.receive!=='granted'){st=await P.requestPermissions();pd('بعد الطلب = '+st.receive)}
  if(st.receive!=='granted'){pd('الإذن مرفوض — الإشعارات مش هتشتغل');return}
- const l1=await P.addListener('registration',async t=>{PUSH_TOKEN=t.token;pd('التوكن وصل ('+t.token.slice(0,10)+'...)');
-  const c=cred();if(c){const r=await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.token,p_platform:'android'});pd(r.error?'فشل حفظ التوكن: '+(r.error.message||'خطأ'):'التوكن اتحفظ ✅')}});
+ const l1=await P.addListener('registration',async t=>{PUSH_TOKEN=t.value;pd('التوكن وصل ('+t.value.slice(0,10)+'...)');
+  const c=cred();if(c){const r=await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.value,p_platform:'android'});pd(r.error?'فشل حفظ التوكن: '+(r.error.message||'خطأ'):'التوكن اتحفظ ✅')}});
  pd('مستمع التوكن اتسجل ✅');
  const l2=await P.addListener('registrationError',e=>pd('خطأ تسجيل FCM: '+JSON.stringify(e).slice(0,150)));
  pd('مستمع الخطأ اتسجل ✅');
