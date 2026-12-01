@@ -87,10 +87,11 @@ function loginScreen(){return `<header style="padding-top:50px;padding-bottom:36
 <div class="card"><label>رقم الموبايل</label><input id="ph" type="tel" inputmode="numeric" dir="ltr" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><button onclick="subLogin()">دخول</button>
 <p style="color:var(--r);font-size:13px;margin-top:8px">${msg}</p></div></main>`}
 async function subLogin(){const p=normPhone($('#ph').value),k=$('#pin').value.trim();localStorage.setItem('cred',JSON.stringify({p,k}));if(!await loadSub()){localStorage.removeItem('cred');msg='الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}mode='sub';tab='sub';render();initPush()}
-async function loadSub(){const c=JSON.parse(localStorage.getItem('cred')||'null');if(!c)return false;const{data,error}=await sb.rpc('sub_me',{p_phone:c.p,p_pin:c.k});if(error||!data)return false;S=data;sel=sel||(data.plans[0]||{}).id;return true}
-function subScreen(){const[st,c]=status(S),d=left(S),tot=Math.max(1,(ts(S.exp)-ts(S.start))/DAY),pct=Math.max(0,Math.min(100,d/tot*100));
+async function loadSub(){const c=JSON.parse(localStorage.getItem('cred')||'null');if(!c)return false;const{data,error}=await sb.rpc('sub_me',{p_phone:c.p,p_pin:c.k});if(error||!data)return false;S=data;sel=sel||(data.plans[0]||{}).id;try{const f=await sb.rpc('sub_get_fav',{p_phone:c.p,p_pin:c.k});S.fav_team=(f&&f.data)||null}catch(e){}return true}
+function _subBase(){const[st,c]=status(S),d=left(S),tot=Math.max(1,(ts(S.exp)-ts(S.start))/DAY),pct=Math.max(0,Math.min(100,d/tot*100));
  return shell('أهلاً '+S.name,'',`<div class="card"><div class="row"><h3>حالة الاشتراك</h3><span class="badge ${c}">${st}</span></div><div class="big">${d<0?'انتهى من '+(-d):d} <span style="font-size:18px;font-weight:400">${d<0?'يوم':'يوم متبقي'}</span></div><div class="bar"><i style="width:${pct}%"></i></div><p class="sub" style="margin-top:10px">تاريخ الانتهاء: <b>${S.exp}</b></p></div>
  ${S.mac?`<div class="card"><div class="sub">MAC الجهاز المسجّل</div><div style="font-family:monospace;font-size:18px;font-weight:700;direction:ltr;text-align:right;margin-top:4px">${esc(S.mac)}</div><div class="sub" style="margin-top:4px">لو غلط كلّم المالك يعدّله.</div></div>`:''}${S.pending?'<div class="card"><span class="badge b-wait">طلب تجديد قيد المراجعة</span><p class="sub" style="margin-top:8px">المالك هيراجع التحويل ويجدد لك.</p></div>':`<button onclick="go('renew')">🔄 جدّد اشتراكك</button>`}${supportBtn()}`)}
+function subScreen(){const h=_subBase();const i=h.indexOf('</main>');return i<0?h:h.slice(0,i)+favCard()+h.slice(i)}
 function renewScreen(){const P=S.pay,pl=S.plans.find(p=>p.id===sel)||{};
  return shell('تجديد الاشتراك','اختار الباقة وادفع وابعت الإثبات',`<div class="lg">1) اختار الباقة</div>${S.plans.map(p=>`<div class="plan ${sel===p.id?'sel':''}" onclick="sel='${p.id}';render()"><span><b>${p.name}</b><br><span class="sub">${p.days} يوم</span></span><span style="text-align:left">${p.badge?`<span class="disc">${esc(p.badge)}</span><br>`:''}${p.old_price?`<s class="sub">${p.old_price}</s> `:''}<b style="color:var(--g)">${p.price} ج.م</b></span></div>`).join('')}
  <div class="row" style="margin-top:6px"><input id="pc" placeholder="كود خصم (اختياري)" value="${promo?esc(promo.code):''}" dir="ltr" style="margin:0;flex:1;text-align:right"><button class="sm sec" onclick="applyCode()">تطبيق</button></div>${promo?`<p class="sub" style="color:var(--ok);margin-top:6px">تم تطبيق الكود ${esc(promo.code)}: خصم ${promo.percent}%</p>`:''}${pmsg?`<p class="sub" style="color:var(--r);margin-top:6px">${pmsg}</p>`:''}
@@ -104,17 +105,42 @@ async function sendReq(){if(busy)return;const ref=$('#ref').value.trim();if(!img
  const{data}=await sb.rpc('sub_request2',{p_phone:c.p,p_pin:c.k,p_plan:sel,p_ref:ref,p_img:path,p_code:promo?promo.code:null});busy=false;imgFile=null;if(data)promo=null;
  if(!data){msg='حصلت مشكلة، جرّب تاني.';return render()}await loadSub();tab='sub';render();toast('تم إرسال الطلب للمالك ✅')}
 // ===== المباريات =====
+// ===== أسماء الفرق بالعربي (قاموس ثابت؛ الاسم غير المعروف يفضل إنجليزي) =====
+const AR_TEAMS={
+// الدوري الإنجليزي
+'arsenal':'أرسنال','aston villa':'أستون فيلا','afc bournemouth':'بورنموث','bournemouth':'بورنموث','brentford':'برينتفورد','brighton & hove albion':'برايتون','brighton and hove albion':'برايتون','burnley':'بيرنلي','chelsea':'تشيلسي','crystal palace':'كريستال بالاس','everton':'إيفرتون','fulham':'فولهام','ipswich town':'إيبسويتش تاون','leicester city':'ليستر سيتي','liverpool':'ليفربول','manchester city':'مانشستر سيتي','manchester united':'مانشستر يونايتد','newcastle united':'نيوكاسل يونايتد','nottingham forest':'نوتينجهام فورست','southampton':'ساوثهامبتون','tottenham hotspur':'توتنهام هوتسبير','west ham united':'وست هام يونايتد','wolverhampton wanderers':'ولفرهامبتون','leeds united':'ليدز يونايتد','sunderland':'سندرلاند','hull city':'هال سيتي','sheffield united':'شيفيلد يونايتد','luton town':'لوتون تاون','norwich city':'نورويتش سيتي','west bromwich albion':'وست بروميتش ألبيون','middlesbrough':'ميدلزبره','stoke city':'ستوك سيتي','watford':'واتفورد','coventry city':'كوفنتري سيتي',
+// الدوري الإسباني
+'real madrid':'ريال مدريد','barcelona':'برشلونة','atletico madrid':'أتلتيكو مدريد','atletico de madrid':'أتلتيكو مدريد','athletic club':'أتلتيك بيلباو','athletic bilbao':'أتلتيك بيلباو','real sociedad':'ريال سوسيداد','real betis':'ريال بيتيس','sevilla':'إشبيلية','villarreal':'فياريال','valencia':'فالنسيا','getafe':'خيتافي','girona':'جيرونا','osasuna':'أوساسونا','celta vigo':'سيلتا فيجو','rayo vallecano':'رايو فاليكانو','mallorca':'مايوركا','rcd mallorca':'مايوركا','deportivo alaves':'ألافيس','alaves':'ألافيس','espanyol':'إسبانيول','real oviedo':'ريال أوفييدو','levante':'ليفانتي','elche':'إلتشي','real valladolid':'بلد الوليد','leganes':'ليغانيس','las palmas':'لاس بالماس','cadiz':'قادش','granada':'غرناطة','almeria':'ألميريا',
+// الدوري الإيطالي
+'inter milan':'إنتر ميلان','inter':'إنتر ميلان','ac milan':'ميلان','napoli':'نابولي','juventus':'يوفنتوس','as roma':'روما','roma':'روما','lazio':'لاتسيو','atalanta':'أتالانتا','fiorentina':'فيورنتينا','bologna':'بولونيا','torino':'تورينو','udinese':'أودينيزي','genoa':'جنوة','como':'كومو','parma':'بارما','cagliari':'كالياري','hellas verona':'فيرونا','verona':'فيرونا','lecce':'ليتشي','empoli':'إمبولي','venezia':'فينيسيا','monza':'مونزا','sassuolo':'ساسولو','salernitana':'ساليرنيتانا','frosinone':'فروزينوني','cremonese':'كريمونيزي','pisa':'بيزا','sampdoria':'سامبدوريا','spezia':'سبيتسيا',
+// الدوري الألماني
+'bayern munich':'بايرن ميونخ','borussia dortmund':'بوروسيا دورتموند','bayer leverkusen':'باير ليفركوزن','bayer 04 leverkusen':'باير ليفركوزن','rb leipzig':'لايبزيج','eintracht frankfurt':'آينتراخت فرانكفورت','vfb stuttgart':'شتوتجارت','stuttgart':'شتوتجارت','vfl wolfsburg':'فولفسبورج','borussia monchengladbach':'بوروسيا مونشنغلادباخ','sc freiburg':'فرايبورج','freiburg':'فرايبورج','union berlin':'يونيون برلين','1. fc union berlin':'يونيون برلين','mainz 05':'ماينز','mainz':'ماينز','tsg hoffenheim':'هوفنهايم','hoffenheim':'هوفنهايم','werder bremen':'فيردر بريمن','fc augsburg':'أوجسبورج','augsburg':'أوجسبورج','vfl bochum':'بوخوم','fc st. pauli':'سانت باولي','st. pauli':'سانت باولي','heidenheim':'هايدنهايم','1. fc heidenheim':'هايدنهايم','holstein kiel':'هولشتاين كيل','fc koln':'كولن','1. fc koln':'كولن','hertha berlin':'هيرتا برلين','hamburger sv':'هامبورج','schalke 04':'شالكه','fc st pauli':'سانت باولي',
+// الدوري الفرنسي
+'paris saint-germain':'باريس سان جيرمان','psg':'باريس سان جيرمان','olympique marseille':'مارسيليا','marseille':'مارسيليا','as monaco':'موناكو','monaco':'موناكو','lille':'ليل','losc lille':'ليل','olympique lyon':'ليون','lyon':'ليون','olympique lyonnais':'ليون','ogc nice':'نيس','nice':'نيس','stade rennais':'رين','rennes':'رين','rc lens':'لانس','lens':'لانس','strasbourg':'ستراسبورغ','rc strasbourg':'ستراسبورغ','nantes':'نانت','toulouse':'تولوز','montpellier':'مونبلييه','stade brestois':'بريست','brest':'بريست','stade de reims':'رانس','reims':'رانس','le havre':'لوهافر','auxerre':'أوكسير','angers':'أنجيه','saint-etienne':'سانت إتيان','as saint-etienne':'سانت إتيان','lorient':'لوريان','metz':'ميتز','clermont foot':'كليرمون','paris fc':'باريس إف سي',
+// الدوري السعودي
+'al-hilal':'الهلال','al hilal':'الهلال','al-hilal sfc':'الهلال','al-nassr':'النصر','al nassr':'النصر','al-ittihad':'الاتحاد','al ittihad':'الاتحاد','al-ahli':'الأهلي السعودي','al ahli':'الأهلي السعودي','al-ahli saudi':'الأهلي السعودي','al-ettifaq':'الاتفاق','al ettifaq':'الاتفاق','al-shabab':'الشباب','al shabab':'الشباب','al-taawoun':'التعاون','al taawoun':'التعاون','al-fateh':'الفتح','al fateh':'الفتح','al-fayha':'الفيحاء','al fayha':'الفيحاء','al-raed':'الرائد','al raed':'الرائد','al-okhdood':'الأخدود','al okhdood':'الأخدود','al-orubah':'العروبة','al-orobah':'العروبة','al-khaleej':'الخليج','al khaleej':'الخليج','al-riyadh':'الرياض','al riyadh':'الرياض','damac':'ضمك','damac fc':'ضمك','al-qadsiah':'القادسية','al qadsiah':'القادسية','al-kholood':'الخلود','al-wehda':'الوحدة','al wehda':'الوحدة','al-batin':'الباطن','al-hazem':'الحزم','abha':'أبها','al-tai':'الطائي','al-faisaly':'الفيصلي','al-taee':'الطائي','neom sc':'نيوم','al-najma':'النجمة',
+// أندية أفريقيا ومصر
+'al ahly':'الأهلي','al ahly sc':'الأهلي','al-ahly':'الأهلي','zamalek':'الزمالك','zamalek sc':'الزمالك','pyramids fc':'بيراميدز','pyramids':'بيراميدز','wydad casablanca':'الوداد البيضاوي','wydad ac':'الوداد البيضاوي','raja casablanca':'الرجاء البيضاوي','raja ca':'الرجاء البيضاوي','esperance':'الترجي التونسي','esperance de tunis':'الترجي التونسي','es tunis':'الترجي التونسي','mamelodi sundowns':'ماميلودي صن داونز','orlando pirates':'أورلاندو بايرتس','kaizer chiefs':'كايزر تشيفز','tp mazembe':'مازيمبي','simba sc':'سيمبا','young africans':'يانغ أفريكانز','young africans sc':'يانغ أفريكانز','petro de luanda':'بترو أتلتيكو','petro atletico':'بترو أتلتيكو','as far':'الجيش الملكي','as far rabat':'الجيش الملكي','rs berkane':'نهضة بركان','usm alger':'اتحاد العاصمة','js kabylie':'شبيبة القبائل','cr belouizdad':'شباب بلوزداد','al-masry':'المصري','al masry':'المصري','ismaily':'الإسماعيلي','ismaily sc':'الإسماعيلي','enppi':'إنبي','future fc':'فيوتشر','national bank of egypt':'البنك الأهلي','haras el hodood':'حرس الحدود','ceramica cleopatra':'سيراميكا كليوباترا','smouha':'سموحة','smouha sc':'سموحة','zed fc':'زد إف سي','el gouna':'الجونة','pharco':'فاركو','talaea el gaish':'طلائع الجيش','al ittihad alexandria':'الاتحاد السكندري','modern sport':'مودرن سبورت','modern sport fc':'مودرن سبورت','ghazl el mahalla':'غزل المحلة','petrojet':'بتروجت','wadi degla':'وادي دجلة','el dakhleya':'الداخلية','el daklyeh':'الداخلية','tala el gaish':'طلائع الجيش','nbe club':'البنك الأهلي','isply':'الإسماعيلي','al mokawloon':'المقاولون العرب','al mokawloon al arab':'المقاولون العرب','arab contractors':'المقاولون العرب','fc masar':'إف سي مسار',
+// منتخبات أفريقيا (تصفيات كأس العالم)
+'egypt':'مصر','morocco':'المغرب','algeria':'الجزائر','tunisia':'تونس','senegal':'السنغال','nigeria':'نيجيريا','ghana':'غانا','cameroon':'الكاميرون','ivory coast':'كوت ديفوار',"cote d'ivoire":'كوت ديفوار','mali':'مالي','burkina faso':'بوركينا فاسو','dr congo':'الكونغو الديمقراطية','congo dr':'الكونغو الديمقراطية','democratic republic of congo':'الكونغو الديمقراطية','south africa':'جنوب أفريقيا','cape verde':'الرأس الأخضر','cape verde islands':'الرأس الأخضر','angola':'أنغولا','guinea':'غينيا','zambia':'زامبيا','congo':'الكونغو','gabon':'الغابون','niger':'النيجر','madagascar':'مدغشقر','libya':'ليبيا','sudan':'السودان','tanzania':'تنزانيا','kenya':'كينيا','uganda':'أوغندا','rwanda':'رواندا','ethiopia':'إثيوبيا','mozambique':'موزمبيق','zimbabwe':'زيمبابوي','botswana':'بوتسوانا','namibia':'ناميبيا','equatorial guinea':'غينيا الاستوائية','guinea-bissau':'غينيا بيساو','mauritania':'موريتانيا','comoros':'جزر القمر','gambia':'غامبيا','the gambia':'غامبيا','sierra leone':'سيراليون','liberia':'ليبيريا','togo':'توغو','benin':'بنين','chad':'تشاد','central african republic':'أفريقيا الوسطى','burundi':'بوروندي','malawi':'مالاوي','lesotho':'ليسوتو','eswatini':'إسواتيني','swaziland':'إسواتيني','somalia':'الصومال','eritrea':'إريتريا','djibouti':'جيبوتي','south sudan':'جنوب السودان','seychelles':'سيشل','mauritius':'موريشيوس','sao tome and principe':'ساو تومي وبرينسيبي','são tomé and príncipe':'ساو تومي وبرينسيبي',
+// أندية أوروبية أخرى (أبطال أوروبا والدوري الأوروبي)
+'porto':'بورتو','fc porto':'بورتو','benfica':'بنفيكا','sl benfica':'بنفيكا','sporting cp':'سبورتنغ لشبونة','sporting lisbon':'سبورتنغ لشبونة','sporting':'سبورتنغ لشبونة','ajax':'أياكس','afc ajax':'أياكس','psv eindhoven':'آيندهوفن','psv':'آيندهوفن','feyenoord':'فينورد','celtic':'سلتيك','rangers':'رينجرز','club brugge':'كلوب بروج','anderlecht':'أندرلخت','galatasaray':'غلطة سراي','fenerbahce':'فنربخشة','besiktas':'بشكتاش','trabzonspor':'طرابزون سبور','olympiacos':'أولمبياكوس','red star belgrade':'النجم الأحمر بلغراد','crvena zvezda':'النجم الأحمر بلغراد','shakhtar donetsk':'شاختار دونيتسك','dynamo kyiv':'دينامو كييف','fc salzburg':'سالزبورغ','red bull salzburg':'سالزبورغ','slavia prague':'سلافيا براغ','sparta prague':'سبارتا براغ','fc copenhagen':'كوبنهاغن','fc midtjylland':'ميتيلاند','bodo/glimt':'بودو غليمت','malmo ff':'مالمو','qarabag':'كاراباغ','qarabag fk':'كاراباغ','dinamo zagreb':'دينامو زغرب','ferencvaros':'فرنسفاروش','az alkmaar':'ألكمار','fc twente':'تفينتي','viktoria plzen':'فيكتوريا بلزن','ludogorets':'لودوغوريتس','ludogorets razgrad':'لودوغوريتس','union saint-gilloise':'أونيون سان جيلواز','union sg':'أونيون سان جيلواز','fcsb':'إف سي إس بي','legia warsaw':'ليغيا وارسو','panathinaikos':'باناثينايكوس','aek athens':'آيك أثينا','apoel nicosia':'أبويل','apoel':'أبويل','young boys':'يونغ بويز','bsc young boys':'يونغ بويز','fc basel':'بازل','fc zurich':'زيورخ','genk':'غينك','gent':'غنت','royal antwerp':'رويال أنتويرب','aston villa':'أستون فيلا','sk sturm graz':'شتورم غراتس','slovan bratislava':'سلوفان براتيسلافا','celje':'تسيليه','jagiellonia':'ياغيلونيا','olimpija ljubljana':'أولمبيا ليوبليانا','fc lugano':'لوغانو','maccabi tel aviv':'مكابي تل أبيب','hapoel beer sheva':'هبوعيل بئر السبع','larne':'لارن','shamrock rovers':'شامروك روفرز','the new saints':'ذا نيو سينتس','lincoln red imps':'لينكولن ريد إمبس','kairat':'كايرات','kairat almaty':'كايرات ألماتي','pafos':'بافوس','pafos fc':'بافوس','fc noah':'نوح','rfs':'آر إف إس','fc astana':'أستانة','fc sheriff':'شيريف','sheriff tiraspol':'شيريف','fcf tallinna kalev':'كاليف تالين','vardar':'فاردار','fc ballkani':'بالكاني','ballkani':'بالكاني','hamrun spartans':'هامرون سبارتانز','zrinjski':'زرينيسكي','differdange':'ديفردانج','fc utrecht':'أوتريخت','go ahead eagles':'غو أهيد إيغلز','nec nijmegen':'نيميخن','sc heerenveen':'هيرنفين','willem ii':'فيليم الثاني','pec zwolle':'زفوله','sparta rotterdam':'سبارتا روتردام','fortuna sittard':'فورتونا سيتارد','fc groningen':'خرونينغن','nac breda':'بريدا','almere city':'ألمير سيتي','rkc waalwijk':'فالفيك','fc volendam':'فولندام','heracles':'هيراكليس','excelsior':'إكسلسيور'
+};
+const normAr=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const arTeam=n=>AR_TEAMS[normAr(n)]||n;
 const LEAGUES=[['eng.1','الدوري الإنجليزي الممتاز'],['esp.1','الدوري الإسباني'],['ita.1','الدوري الإيطالي'],['ger.1','الدوري الألماني'],['fra.1','الدوري الفرنسي'],['uefa.champions','دوري أبطال أوروبا'],['uefa.europa','الدوري الأوروبي'],['caf.champions','دوري أبطال أفريقيا'],['caf.confed','كأس الكونفدرالية الأفريقية'],['ksa.1','الدوري السعودي'],['fifa.worldq.caf','تصفيات كأس العالم - أفريقيا']];
 const cairoDate=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Africa/Cairo'});
 const cairoTime=d=>new Date(d).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'});
-const MD={};let mDay=1,mLg=-1,mLgList=[];
+const MD={};let mDay=2,mLg=-1,mLgList=[];
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
-const dayList=()=>{const t=cairoDate(Date.now());return [-1,0,1,2,3].map(n=>{const d=addDays(t,n);return{d,n,nm:n===-1?'أمس':n===0?'النهاردة':n===1?'بكرة':new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG',{weekday:'long',timeZone:'UTC'}),dn:d.slice(8)+'/'+d.slice(5,7)}})};
-async function loadMatches(force){const day=dayList()[mDay],D=MD[day.d];if(M.loading||(!force&&D&&Date.now()-D.t<120000))return;M.loading=true;const ymd=day.d.replace(/-/g,'');let ok=0;
+const dayList=()=>{const t=cairoDate(Date.now());return [-2,-1,0,1,2,3].map(n=>{const d=addDays(t,n);return{d,n,nm:n===-2?'أول أمس':n===-1?'أمس':n===0?'النهاردة':n===1?'بكرة':new Date(d+'T12:00:00Z').toLocaleDateString('ar-EG',{weekday:'long',timeZone:'UTC'}),dn:d.slice(8)+'/'+d.slice(5,7)}})};
+async function fetchDay(day){const ymd=day.d.replace(/-/g,'');let ok=0;
  const res=await Promise.all(LEAGUES.map(async([slug,name])=>{try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`);if(!r.ok)throw 0;const j=await r.json();ok++;
-  const ms=(j.events||[]).filter(e=>cairoDate(e.date)===day.d).map(e=>{const c=e.competitions[0],h=c.competitors.find(x=>x.homeAway==='home'),a=c.competitors.find(x=>x.homeAway==='away'),st=e.status.type.state;return{t:cairoTime(e.date),k:e.date,h:h.team.displayName,a:a.team.displayName,hs:st==='pre'?null:h.score,as:st==='pre'?null:a.score,st,clk:e.status.displayClock||''}}).sort((x,y)=>x.k<y.k?-1:1);
+  const ms=(j.events||[]).filter(e=>cairoDate(e.date)===day.d).map(e=>{const c=e.competitions[0],h=c.competitors.find(x=>x.homeAway==='home'),a=c.competitors.find(x=>x.homeAway==='away'),st=e.status.type.state;return{id:e.id,t:cairoTime(e.date),k:e.date,h:arTeam(h.team.displayName),a:arTeam(a.team.displayName),kh:h.team.displayName,ka:a.team.displayName,hs:st==='pre'?null:h.score,as:st==='pre'?null:a.score,st,clk:e.status.displayClock||''}}).sort((x,y)=>x.k<y.k?-1:1);
   return ms.length?{l:name,m:ms}:null}catch(e){return null}}));
- MD[day.d]={t:Date.now(),g:res.filter(Boolean),err:ok===0};M.loading=false;M.t=Date.now();render()}
+ return{g:res.filter(Boolean),err:ok===0}}
+async function loadMatches(force){const day=dayList()[mDay],D=MD[day.d];if(M.loading||(!force&&D&&Date.now()-D.t<120000))return;M.loading=true;
+ const r=await fetchDay(day);MD[day.d]={t:Date.now(),g:r.g,err:r.err};M.loading=false;M.t=Date.now();afterMatches();render()}
 const normDate=x=>String(x||'').trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[\/.]/g,'-');
 function extraGroups(day){const t=(mode==='owner'?O.pay:(S&&S.pay)||{}).extra_matches||'';const by={};
  t.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length>=3&&x[1]&&x[2]).forEach(x=>{const dt=normDate(x[4]);if(dt?dt!==day.d:day.n!==0)return;(by[x[0]||'مباريات من المالك']=by[x[0]||'مباريات من المالك']||[]).push({t:x[3]||'',h:x[1],a:x[2],hs:null,as:null,st:'pre',clk:'',k:x[3]||''})});
@@ -125,7 +151,7 @@ function matchRow(m){const live=m.st==='in',done=m.st==='post',has=m.hs!=null;
  const mid=has?`<span class="scr ${live?'lv':''}">${esc(m.as)} - ${esc(m.hs)}</span>${live?`<span class="live">● مباشر ${esc(m.clk)}</span>`:done?'<span class="sub">انتهت</span>':''}`:`<span class="tmx">${esc(m.t||'—')}</span><span class="sub">${m.t?'بتوقيت القاهرة':'الوقت لسه'}</span>`;
  return `<div class="mr ${live?'on':''}"><div class="tm2">${crest(m.h)}${esc(m.h)}</div><div class="mid">${mid}</div><div class="tm2">${crest(m.a)}${esc(m.a)}</div></div>`}
 const setDay=i=>{mDay=i;mLg=-1;render()},setLg=i=>{mLg=i;render()};
-function matchesScreen(){const days=dayList(),day=days[mDay];loadMatches();const D=MD[day.d]||{g:[],t:0,err:false};
+function _msBase(){const days=dayList(),day=days[mDay];loadMatches();const D=MD[day.d]||{g:[],t:0,err:false};
  const gs=[...extraGroups(day),...(D.g||[])];mLgList=gs.map(g=>g.l);if(mLg>=gs.length)mLg=-1;
  const live=gs.flatMap(g=>g.m.filter(m=>m.st==='in')),total=gs.reduce((a,g)=>a+g.m.length,0),show=mLg<0?gs:[gs[mLg]];
  const hm=D.t?new Date(D.t).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}):'';
@@ -136,6 +162,11 @@ function matchesScreen(){const days=dayList(),day=days[mDay];loadMatches();const
  ${mLg<0&&live.length?`<div class="lgc"><div class="lgh lv">● مباشر دلوقتي<span>${live.length} مباراة</span></div>${live.map(matchRow).join('')}</div>`:''}
  ${show.map(g=>`<div class="lgc"><div class="lgh">${esc(g.l)}<span>${g.m.length} مباراة</span></div>${g.m.map(matchRow).join('')}</div>`).join('')||(D.t&&!D.err?'<div class="card"><p class="sub" style="text-align:center;padding:14px">مفيش مباريات في اليوم ده في الدوريات المتابعة.</p></div>':'')}
  <div class="note">مصدر مجاني غير رسمي للدوريات الكبرى والأفريقية، والأوقات بتوقيت القاهرة، وممكن يتأخر أو يقف. الدوري المصري بيظهر لو المالك كتبه يدوي.</div>`)}
+function matchesScreen(){if(mView==='st')return shell('جدول المباريات','',swBar()+stBody());
+ if(mView==='sc')return shell('جدول المباريات','',swBar()+scBody());
+ if(mView==='pr')return shell('جدول المباريات','',swBar()+prBody());
+ const html=_msBase();
+ const i=html.indexOf('<div class="chips">');return html.slice(0,i)+swBar()+html.slice(i)}
 
 function supportBtn(){const w=normPhone((S.pay&&S.pay.support_whatsapp)||'');if(w.length<10)return '';const n=w.startsWith('20')?w:'20'+w.replace(/^0/,'');
  return `<a class="btn wa" style="display:block;text-align:center;text-decoration:none;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/${n}?text=${encodeURIComponent('أهلاً، أنا '+S.name+' ومحتاج مساعدة بخصوص اشتراكي.')}">💬 تواصل مع الدعم على واتساب</a>`}
@@ -143,30 +174,85 @@ const finalPrice=pl=>promo?Math.round(pl.price*(100-promo.percent)/100):pl.price
 async function applyCode(){const c=cred(),code=$('#pc').value.trim();if(!code){promo=null;pmsg='';return render()}const{data}=await sb.rpc('sub_code',{p_phone:c.p,p_pin:c.k,p_code:code});if(data&&data.ok){promo={code:code.toUpperCase(),percent:data.percent};pmsg=''}else{promo=null;pmsg='الكود غلط أو منتهي أو مش مناسب لاشتراكك.'}render()}
 // ===== المالك / الموزع =====
 const cred=()=>JSON.parse(localStorage.getItem('cred')||'null');
-// ===== إشعارات (نسخة تشخيص مؤقتة — بتكتب كل خطوة على الشاشة) =====
+// ===== إشعارات: تسجيل الجهاز في Firebase (بيتفعّل جوّه تطبيق الأندرويد بس) =====
+// ===== إضافات v8: الترتيب · الهدافين · توقعاتي · الفريق المفضل · المشاركة =====
+const APP_LINK='https://o0mido0.github.io/App/';
+let mView='m',stLg=0,scLg=0,ST={},SC={},MYPR=null,LBT=null,PRL=0,settledKeys=new Set();
+const seasonY=()=>{const d=new Date();return d.getMonth()>=6?d.getFullYear():d.getFullYear()-1};
+const swBar=()=>`<div class="tabs" style="margin-bottom:8px">${[['m','المباريات'],['st','الترتيب'],['sc','الهدافين'],['pr','توقعاتي']].map(([k,l])=>`<button class="sm ${mView===k?'':'sec'}" style="flex:1;padding:9px 2px;font-size:12.5px" onclick="mView='${k}';render()">${l}</button>`).join('')}</div>`;
+const setStLg=i=>{stLg=i;render()},setScLg=i=>{scLg=i;render()};
+async function loadStandings(slug){
+ if(ST[slug])return ST[slug];if(ST['_p'+slug])return null;ST['_p'+slug]=1;
+ try{const r=await fetch(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`);const j=await r.json();
+  const ch=(j.children||[])[0]||{},ent=((ch.standings||{}).entries)||[];
+  const g=(e,n)=>{const s=(e.stats||[]).find(x=>x.name===n);return s?(s.displayValue!=null?s.displayValue:s.value):''};
+  const rows=ent.map((e,i)=>({r:i+1,t:arTeam((e.team||{}).displayName||''),p:g(e,'gamesPlayed'),gd:g(e,'pointDifferential'),pts:g(e,'points')}));
+  ST[slug]={rows,year:(j.season&&j.season.year)||seasonY()};delete ST['_p'+slug];render();return ST[slug]
+ }catch(e){ST[slug]={rows:[],err:1};delete ST['_p'+slug];render();return ST[slug]}
+}
+async function loadScorers(slug){
+ if(SC[slug])return SC[slug];if(SC['_p'+slug])return null;SC['_p'+slug]=1;
+ try{const y=(ST[slug]&&ST[slug].year)||seasonY();
+  const r=await fetch(`https://sports.core.api.espn.com/v2/sports/soccer/leagues/${slug}/seasons/${y}/types/1/leaders?limit=12`);const j=await r.json();
+  const cat=((j.categories||[]).find(c=>c.name==='goalsLeaders')||{}).leaders||[];
+  const rows=await Promise.all(cat.slice(0,8).map(async l=>{let nm='';const ref=l.athlete&&l.athlete.$ref;
+   if(ref){try{const a=await (await fetch(ref)).json();nm=a.displayName||a.fullName||''}catch(e){}}
+   return{nm:nm||'—',g:Math.round(l.value||0)}}));
+  SC[slug]={rows};delete SC['_p'+slug];render();return SC[slug]
+ }catch(e){SC[slug]={rows:[],err:1};delete SC['_p'+slug];render();return SC[slug]}
+}
+function stBody(){const[slug,name]=LEAGUES[stLg];const D=ST[slug];loadStandings(slug);const rows=(D&&D.rows)||[];
+ return `<div class="chips">${LEAGUES.map(([s,n],i)=>`<button class="chip lg ${i===stLg?'on':''}" onclick="setStLg(${i})">${esc(n)}</button>`).join('')}</div>
+ ${rows.length?`<div class="lgc"><div class="lgh">${esc(name)}<span>${rows.length} فريق</span></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="color:#64748b;font-size:12px"><th style="padding:8px 4px">#</th><th style="text-align:right;padding:8px 4px">الفريق</th><th>لعب</th><th>+/-</th><th>نقاط</th></tr></thead><tbody>${rows.map(r=>`<tr style="border-top:1px solid #f1f5f9"><td style="text-align:center;color:#94a3b8;padding:8px 4px">${r.r}</td><td style="padding:8px 4px;font-weight:700">${esc(r.t)}</td><td style="text-align:center">${esc(r.p)}</td><td style="text-align:center">${esc(r.gd)}</td><td style="text-align:center;font-weight:800">${esc(r.pts)}</td></tr>`).join('')}</tbody></table></div></div>`:`<div class="card"><p class="sub" style="text-align:center;padding:16px">${D&&D.err?'مقدرناش نجيب الترتيب دلوقتي. جرّب تاني.':'بنحمّل الترتيب...'}</p></div>`}
+ <div class="note">الترتيب من ESPN (مجاني غير رسمي) وأسماء الفرق بالعربي.</div>`}
+function scBody(){const[slug,name]=LEAGUES[scLg];const D=SC[slug];loadScorers(slug);const rows=(D&&D.rows)||[];
+ return `<div class="chips">${LEAGUES.map(([s,n],i)=>`<button class="chip lg ${i===scLg?'on':''}" onclick="setScLg(${i})">${esc(n)}</button>`).join('')}</div>
+ ${rows.length?`<div class="lgc"><div class="lgh">هدافين ${esc(name)}<span>${rows.length} لاعب</span></div>${rows.map((r,i)=>`<div class="mr"><div class="tm2"><span class="sub" style="font-size:12px">${i+1}</span></div><div class="mid"><span class="scr">${r.g}</span><span class="sub">هدف</span></div><div class="tm2">${esc(r.nm)}</div></div>`).join('')}</div>`:`<div class="card"><p class="sub" style="text-align:center;padding:16px">${D&&D.err?'مقدرناش نجيب الهدافين دلوقتي. جرّب تاني.':'بنحمّل الهدافين...'}</p></div>`}
+ <div class="note">أسماء اللاعيبة بالإنجليزي من ESPN، والترتيب بيتحدّث مع الموسم.</div>`}
+function upcoming(){const out=[];for(const k in MD){const D=MD[k];if(!D||!D.g)continue;D.g.forEach(g=>g.m.forEach(m=>{if(m.st==='pre'&&m.id)out.push(Object.assign({},m,{league:g.l}))}))}
+ return out.sort((a,b)=>new Date(a.k)-new Date(b.k)).slice(0,12)}
+async function loadMyPreds(){const c=cred();if(!c)return;PRL=1;
+ try{const{data}=await sb.rpc('sub_preds_me',{p_phone:c.p,p_pin:c.k});MYPR=data||[];
+  const{data:lb}=await sb.rpc('sub_leaderboard');LBT=lb||[]}catch(e){MYPR=MYPR||[];LBT=LBT||[]}
+ PRL=0;render()}
+async function ensurePredDays(){const days=dayList();for(const i of [2,3]){const d=days[i];if(!MD[d.d]){try{const r=await fetchDay(d);MD[d.d]={t:Date.now(),g:r.g,err:r.err}}catch(e){MD[d.d]={t:Date.now(),g:[],err:true}}}}}
+function prBody(){ensurePredDays();if(MYPR===null&&!PRL)loadMyPreds();const up=upcoming(),mine=MYPR||[],lb=LBT||[],byK={};mine.forEach(p=>byK[p.k]=p);
+ const pts=mine.reduce((a,p)=>a+(p.points||0),0);
+ return `<div class="card"><div class="row"><h3>نقاطي</h3><b style="color:var(--g);font-size:22px">${pts}</b></div><p class="sub">${mine.length} توقع · النتيجة الصح = 3 نقاط · الفايز الصح = نقطة</p></div>
+ ${up.length?`<div class="lgc"><div class="lgh">توقع الماتشات الجاية<span>${up.length}</span></div>${up.map((m,i)=>{const p=byK[m.id];return `<div class="req"><div class="row"><span style="font-weight:700">${esc(m.h)} × ${esc(m.a)}</span><span class="sub">${esc(m.league||'')}${m.t?' · '+esc(m.t):''}</span></div><div class="row" style="margin-top:6px;justify-content:flex-start;gap:6px"><input id="pp_${i}" type="number" min="0" max="20" value="${p!=null?p.ph:''}" style="width:58px;margin:0;padding:8px;text-align:center"><span class="sub">-</span><input id="pa_${i}" type="number" min="0" max="20" value="${p!=null?p.pa:''}" style="width:58px;margin:0;padding:8px;text-align:center"><button class="sm" style="margin:0;padding:8px 14px;font-size:13px" onclick="savePred(${i})">${p?'تعديل':'توقع'}</button></div></div>`}).join('')}</div>`:'<div class="note">مفيش ماتشات جاية متاحة للتوقع دلوقتي.</div>'}
+ ${mine.length?`<div class="lgc"><div class="lgh">توقعاتي السابقة<span>${mine.length}</span></div>${mine.slice(0,10).map(p=>`<div class="req row"><span>${esc(arTeam(p.home))} × ${esc(arTeam(p.away))}<br><span class="sub">توقعك: ${p.ph} - ${p.pa}</span></span><span class="badge ${p.settled?(p.points>0?'b-ok':'b-bad'):'b-wait'}">${p.settled?(p.points+' نقطة'):'مستني النتيجة'}</span></div>`).join('')}</div>`:''}
+ ${lb.length?`<div class="lgc"><div class="lgh">المتصدرين<span>${lb.length}</span></div>${lb.map((r,i)=>`<div class="req row"><span><b>${i+1}. ${esc(r.name||'مشترك')}</b></span><b style="color:var(--g)">${r.pts} نقطة</b></div>`).join('')}</div>`:''}
+ <div class="note">التوقعات بتتقفل مع بداية الماتش. الجوايز بيحددها المالك بنفسه.</div>`}
+async function savePred(i){const up=upcoming(),m=up[i];if(!m)return;const c=cred();if(!c)return;
+ const ph=parseInt($('#pp_'+i).value,10),pa=parseInt($('#pa_'+i).value,10);
+ if(!(ph>=0&&pa>=0&&ph<=20&&pa<=20))return toast('اكتب نتيجة من 0 لـ 20');
+ try{const{data}=await sb.rpc('sub_predict',{p_phone:c.p,p_pin:c.k,p_key:m.id,p_home:m.kh,p_away:m.ka,p_league:m.league||'',p_kick:m.k,p_ph:ph,p_pa:pa});
+  if(data){toast('تم حفظ توقعك ✅');MYPR=null;loadMyPreds()}else toast('الماتش بدأ أو حصلت مشكلة، جرّب تاني')}catch(e){toast('حصلت مشكلة، جرّب تاني')}}
+function afterMatches(){try{const fin=[];for(const k in MD){const D=MD[k];if(!D||!D.g)continue;D.g.forEach(g=>g.m.forEach(m=>{if(m.st==='post'&&m.hs!=null&&m.id&&!settledKeys.has(m.id))fin.push(m)}))}
+ fin.slice(0,8).forEach(m=>{settledKeys.add(m.id);try{sb.rpc('sub_settle',{p_key:m.id,p_hs:+m.hs,p_as:+m.as})}catch(e){}})}catch(e){}
+ try{if(S&&S.fav_team){const L=[];for(const k in MD){const D=MD[k];if(!D||!D.g)continue;D.g.forEach(g=>g.m.forEach(m=>{if(m.st!=='pre'||!m.id)return;if(normAr(m.kh)===S.fav_team||normAr(m.ka)===S.fav_team)L.push({k:m.id,home:m.kh,away:m.ka,league:g.l,kickoff:m.k})}))}
+  if(L.length){const c=cred();if(c)try{sb.rpc('sub_sched_alerts',{p_phone:c.p,p_pin:c.k,p_list:L})}catch(e){}}}}catch(e){}}
+function favCard(){const opts=Object.keys(AR_TEAMS).map(k=>[k,AR_TEAMS[k]]).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'ar'));
+ return `<div class="card"><h3>فريقك المفضل ⚽</h3><p class="sub">هنبعتلك إشعار قبل ماتش فريقك بساعة. اختار فريقك مرة واحدة.</p><select onchange="saveFav(this.value)"><option value="">— اختار فريق —</option>${opts.map(([k,v])=>`<option value="${esc(k)}" ${S&&S.fav_team===k?'selected':''}>${esc(v)}</option>`).join('')}</select>
+ <button class="sm sec" style="margin-top:10px;width:100%" onclick="shareApp()">📤 شارك التطبيق مع صحابك</button></div>`}
+async function saveFav(v){const c=cred();if(!c)return;try{const{data}=await sb.rpc('sub_set_fav',{p_phone:c.p,p_pin:c.k,p_team:v});
+ if(data){S.fav_team=v||null;toast(v?'تم حفظ فريقك المفضل ✅':'تم المسح');render()}else toast('حصلت مشكلة، جرّب تاني')}catch(e){toast('حصلت مشكلة، جرّب تاني')}}
+function shareApp(){const txt='تابع اشتراكك ومبارياتك من تطبيق اشتراكي: '+APP_LINK;
+ try{if(navigator.share){navigator.share({title:'اشتراكي',text:txt,url:APP_LINK}).catch(()=>{});return}}catch(e){}
+ window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}
+
 let PUSH_TOKEN=null;
-function pd(m){const e=document.createElement('div');e.style.cssText='position:relative;background:#0f172a;color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;margin:4px 8px;z-index:99;line-height:1.5';e.textContent='تشخيص: '+m;let w=document.getElementById('dbg');if(!w){w=document.createElement('div');w.id='dbg';w.style.cssText='position:fixed;top:4px;left:0;right:0;z-index:99;max-height:60vh;overflow-y:auto';document.body.append(w)}w.append(e)}
-pd('DEBUG5 شغال — لو مش شايف السطر ده في التطبيق يبقى التطبيق بيفتح نسخة قديمة');
 async function initPush(){try{
- if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform()){pd('مش جوّه التطبيق (Capacitor مش موجود)');return}
- pd('Capacitor موجود ✅');
+ if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform())return;
  const P=(Capacitor.Plugins&&Capacitor.Plugins.PushNotifications)||Capacitor.registerPlugin('PushNotifications');
- let st=await P.checkPermissions();pd('الإذن الحالي = '+st.receive);
- if(st.receive!=='granted'){st=await P.requestPermissions();pd('بعد الطلب = '+st.receive)}
- if(st.receive!=='granted'){pd('الإذن مرفوض — الإشعارات مش هتشتغل');return}
- const l1=await P.addListener('registration',async t=>{PUSH_TOKEN=t.value;pd('التوكن وصل ('+t.value.slice(0,10)+'...)');
-  const c=cred();if(c){const r=await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.value,p_platform:'android'});pd(r.error?'فشل حفظ التوكن: '+(r.error.message||'خطأ'):'التوكن اتحفظ ✅')}});
- pd('مستمع التوكن اتسجل ✅');
- const l2=await P.addListener('registrationError',e=>pd('خطأ تسجيل FCM: '+JSON.stringify(e).slice(0,150)));
- pd('مستمع الخطأ اتسجل ✅');
+ let st=await P.checkPermissions();if(st.receive!=='granted')st=await P.requestPermissions();
+ if(st.receive!=='granted')return;
+ await P.addListener('registration',async t=>{PUSH_TOKEN=t.value;const c=cred();if(c)await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.value,p_platform:'android'})});
+ await P.addListener('registrationError',()=>{});
  P.addListener('pushNotificationReceived',n=>{bigNote(n.body||n.title||'إشعار جديد');if(tab==='chat')fetchSubMsgs()});
  P.addListener('pushNotificationActionPerformed',()=>{go('chat')});
- let done=false;
- P.register().then(()=>{done=true;pd('register() نجح ✅')}).catch(e=>{done=true;pd('register() فشل: '+JSON.stringify(e).slice(0,150))});
- setTimeout(()=>{if(!PUSH_TOKEN&&!done)pd('12 ثانية ومفيش أي رد من Firebase');
-  else if(!PUSH_TOKEN&&done)pd('register() خلص بس مفيش حدث توكن — بجرّب تاني...',0);
-  if(!PUSH_TOKEN&&done)setTimeout(()=>P.register().then(()=>pd('المحاولة 2: register() نجح')).catch(e=>pd('المحاولة 2 فشلت: '+JSON.stringify(e).slice(0,100))),1500)},12000);
-}catch(e){pd('استثناء: '+(e&&e.message||e))}}
+ await P.register();
+}catch(e){}}
 async function killPush(){try{const c=cred();if(c&&PUSH_TOKEN)await sb.rpc('sub_push_unregister',{p_phone:c.p,p_pin:c.k,p_token:PUSH_TOKEN})}catch(e){}PUSH_TOKEN=null}
 
 const unreadN=()=>mode==='owner'?O.msgs.filter(m=>!m.from_owner&&!m.seen).length:((S&&S.unread)||0);
