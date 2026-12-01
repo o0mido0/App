@@ -84,9 +84,27 @@ function shell(title,sub,body){const nav=mode==='owner'?[['owner','📋','الإ
  return `<header><h1>${title}</h1><p>${sub||''}</p></header><main>${an}${body}</main><nav>${nav.map(n=>`<a class="${tab===n[0]?'on':''}" onclick="go('${n[0]}')"><b>${n[1]}</b>${n[2]}${n[0]==='chat'?`<i class="nbc" id="nbc" ${unreadN()?'':'style="display:none"'}>${unreadN()}</i>`:''}</a>`).join('')}</nav>`}
 async function go(t){if(t==='out'){await killPush();localStorage.removeItem('cred');mode=null;S=null;msg='';return render()}if(t==='chat'&&mode==='owner')chatWith=null;tab=t;msg='';if(t==='sub'&&mode==='sub')await loadSub();render();scrollTo(0,0);if(t==='chat'&&mode==='sub')fetchSubMsgs()}
 function loginScreen(){return `<header style="padding-top:50px;padding-bottom:36px"><h1 style="font-size:26px">${APP_NAME}</h1><p>تابع اشتراكك وجدده بسهولة</p></header><main>
-<div class="card"><label>رقم الموبايل</label><input id="ph" type="tel" inputmode="numeric" dir="ltr" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><button onclick="subLogin()">دخول</button>
+<div class="card"><label>الاسم أو رقم الموبايل</label><input id="ph" type="text" placeholder="مثال: أحمد علي أو 01012345678" style="text-align:right"><label>الكود السري (المالك بيديهولك)</label><input id="pin" type="password" inputmode="numeric" dir="ltr" style="text-align:right"><button onclick="subLogin()">دخول</button>
 <p style="color:var(--r);font-size:13px;margin-top:8px">${msg}</p></div></main>`}
-async function subLogin(){const p=normPhone($('#ph').value),k=$('#pin').value.trim();localStorage.setItem('cred',JSON.stringify({p,k}));if(!await loadSub()){localStorage.removeItem('cred');msg='الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}mode='sub';tab='sub';render();initPush()}
+async function subLogin(){
+ const id=$('#ph').value.trim(),k=$('#pin').value.trim();
+ if(!id||!k){msg='اكتب الاسم أو رقم الموبايل والكود السري.';return render()}
+ let p=null;
+ const looksPhone=/^[0-9٠-٩+\s()\-]+$/.test(id);
+ if(looksPhone){p=normPhone(id)}
+ else{
+  try{
+   const{data,error}=await sb.rpc('sub_login_by_name',{p_name:id,p_pin:k});
+   if(error){msg='الدخول بالاسم لسه ما اشتغلش. ادخل برقم الموبايل دلوقتي، أو كلّم المالك.';return render()}
+   if(data&&data.status==='ok'&&data.phone){p=data.phone}
+   else if(data&&data.status==='multi'){msg='في أكتر من مشترك بنفس الاسم. ادخل برقم الموبايل.';return render()}
+   else if(data&&data.status==='badpin'){msg='الكود السري غلط.';return render()}
+   else{msg='مفيش مشترك بالاسم ده. جرّب رقم الموبايل، أو كلّم المالك.';return render()}
+  }catch(e){msg='حصلت مشكلة في الاتصال. جرّب تاني.';return render()}
+ }
+ localStorage.setItem('cred',JSON.stringify({p:p,k:k}));
+ if(!await loadSub()){localStorage.removeItem('cred');msg='الاسم/الرقم أو الكود غلط، أو إنت مش مسجّل. كلّم المالك.';return render()}
+ mode='sub';tab='sub';render();initPush()}
 async function loadSub(){const c=JSON.parse(localStorage.getItem('cred')||'null');if(!c)return false;const{data,error}=await sb.rpc('sub_me',{p_phone:c.p,p_pin:c.k});if(error||!data)return false;S=data;sel=sel||(data.plans[0]||{}).id;try{const f=await sb.rpc('sub_get_fav',{p_phone:c.p,p_pin:c.k});S.fav_team=(f&&f.data)||null}catch(e){}return true}
 function _subBase(){const[st,c]=status(S),d=left(S),tot=Math.max(1,(ts(S.exp)-ts(S.start))/DAY),pct=Math.max(0,Math.min(100,d/tot*100));
  return shell('أهلاً '+S.name,'',`<div class="card"><div class="row"><h3>حالة الاشتراك</h3><span class="badge ${c}">${st}</span></div><div class="big">${d<0?'انتهى من '+(-d):d} <span style="font-size:18px;font-weight:400">${d<0?'يوم':'يوم متبقي'}</span></div><div class="bar"><i style="width:${pct}%"></i></div><p class="sub" style="margin-top:10px">تاريخ الانتهاء: <b>${S.exp}</b></p></div>
