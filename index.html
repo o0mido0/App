@@ -145,7 +145,7 @@ async function applyCode(){const c=cred(),code=$('#pc').value.trim();if(!code){p
 const cred=()=>JSON.parse(localStorage.getItem('cred')||'null');
 // ===== إشعارات (نسخة تشخيص مؤقتة — بتكتب كل خطوة على الشاشة) =====
 let PUSH_TOKEN=null;
-function pd(m){toast('تشخيص: '+m)}
+function pd(m){const e=document.createElement('div');e.style.cssText='position:relative;background:#0f172a;color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;margin:4px 8px;z-index:99;line-height:1.5';e.textContent='تشخيص: '+m;let w=document.getElementById('dbg');if(!w){w=document.createElement('div');w.id='dbg';w.style.cssText='position:fixed;top:4px;left:0;right:0;z-index:99;max-height:60vh;overflow-y:auto';document.body.append(w)}w.append(e)}
 async function initPush(){try{
  if(!window.Capacitor||!Capacitor.isNativePlatform||!Capacitor.isNativePlatform()){pd('مش جوّه التطبيق (Capacitor مش موجود)');return}
  pd('Capacitor موجود ✅');
