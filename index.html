@@ -153,12 +153,18 @@ async function initPush(){try{
  let st=await P.checkPermissions();pd('الإذن الحالي = '+st.receive);
  if(st.receive!=='granted'){st=await P.requestPermissions();pd('بعد الطلب = '+st.receive)}
  if(st.receive!=='granted'){pd('الإذن مرفوض — الإشعارات مش هتشتغل');return}
- P.addListener('registration',async t=>{PUSH_TOKEN=t.token;pd('التوكن وصل ('+t.token.slice(0,10)+'...)');
+ const l1=await P.addListener('registration',async t=>{PUSH_TOKEN=t.token;pd('التوكن وصل ('+t.token.slice(0,10)+'...)');
   const c=cred();if(c){const r=await sb.rpc('sub_push_register',{p_phone:c.p,p_pin:c.k,p_token:t.token,p_platform:'android'});pd(r.error?'فشل حفظ التوكن: '+(r.error.message||'خطأ'):'التوكن اتحفظ ✅')}});
- P.addListener('registrationError',e=>pd('خطأ تسجيل FCM: '+JSON.stringify(e).slice(0,120)));
+ pd('مستمع التوكن اتسجل ✅');
+ const l2=await P.addListener('registrationError',e=>pd('خطأ تسجيل FCM: '+JSON.stringify(e).slice(0,150)));
+ pd('مستمع الخطأ اتسجل ✅');
  P.addListener('pushNotificationReceived',n=>{bigNote(n.body||n.title||'إشعار جديد');if(tab==='chat')fetchSubMsgs()});
  P.addListener('pushNotificationActionPerformed',()=>{go('chat')});
- await P.register();pd('register() اتطلب ✅');
+ let done=false;
+ P.register().then(()=>{done=true;pd('register() نجح ✅')}).catch(e=>{done=true;pd('register() فشل: '+JSON.stringify(e).slice(0,150))});
+ setTimeout(()=>{if(!PUSH_TOKEN&&!done)pd('12 ثانية ومفيش أي رد من Firebase');
+  else if(!PUSH_TOKEN&&done)pd('register() خلص بس مفيش حدث توكن — بجرّب تاني...',0);
+  if(!PUSH_TOKEN&&done)setTimeout(()=>P.register().then(()=>pd('المحاولة 2: register() نجح')).catch(e=>pd('المحاولة 2 فشلت: '+JSON.stringify(e).slice(0,100))),1500)},12000);
 }catch(e){pd('استثناء: '+(e&&e.message||e))}}
 async function killPush(){try{const c=cred();if(c&&PUSH_TOKEN)await sb.rpc('sub_push_unregister',{p_phone:c.p,p_pin:c.k,p_token:PUSH_TOKEN})}catch(e){}PUSH_TOKEN=null}
 
